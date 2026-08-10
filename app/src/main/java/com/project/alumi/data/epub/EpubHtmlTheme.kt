@@ -11,8 +11,8 @@ data class EpubHtmlTheme(
     val heading: String,
     val quoteBackground: String,
     val quoteBorder: String,
-    val fontSizeSp: Float = 18f,
-    val marginRem: Float = 1.25f
+    val fontSizeSp: Float = 17f,
+    val marginRem: Float = 1.5f
 ) {
     fun css(): String = """
         :root {
@@ -26,81 +26,77 @@ data class EpubHtmlTheme(
             --alumi-quote-border: $quoteBorder;
         }
 
-        html, body {
-            background: var(--alumi-background) !important;
-            color: var(--alumi-foreground) !important;
-            -webkit-text-size-adjust: 100%;
-            margin: 0 !important;
-            padding: 0 !important;
+        html {
+            background: var(--alumi-background);
+            color: var(--alumi-foreground);
+            min-height: 100%;
         }
 
         body {
+            background: var(--alumi-background);
+            color: var(--alumi-foreground);
+            -webkit-text-size-adjust: 100%;
             box-sizing: border-box;
             width: auto;
             min-height: 100%;
-            padding: 1rem max(${marginRem}rem, calc((100vw - 48rem) / 2)) 1.5rem !important;
-            font-size: ${fontSizeSp / 16f}rem !important;
-            line-height: 1.6 !important;
-            overflow-wrap: anywhere;
-            hyphens: auto;
+            margin: 0;
+            padding: 1.5rem max(${marginRem}rem, calc((100vw - 44rem) / 2)) 2rem;
+            font-size: ${fontSizeSp / 16f}rem;
+            line-height: 1.6;
+            text-align: start;
+            overflow-x: hidden;
+            overflow-wrap: normal;
+            word-break: normal;
+            hyphens: manual;
         }
 
-        body, p, div, section, article, main, header, footer, nav,
-        ul, ol, dl, li, dt, dd, figure, figcaption, address,
-        h1, h2, h3, h4, h5, h6, table, thead, tbody, tfoot, tr, td, th,
-        blockquote, pre, code {
-            color: var(--alumi-foreground) !important;
-            background-color: transparent !important;
+        *, *::before, *::after {
+            box-sizing: border-box;
         }
 
         h1, h2, h3, h4, h5, h6 {
-            color: var(--alumi-heading) !important;
-            line-height: 1.25 !important;
-            margin: 1.35em 0 0.55em !important;
+            color: var(--alumi-heading);
+            line-height: 1.25;
+            margin: 1.35em 0 0.55em;
         }
 
-        p { margin: 0 0 0.9em !important; }
+        p { margin: 0 0 0.9em; }
         a, a:link, a:visited {
-            color: var(--alumi-link) !important;
-            text-decoration-color: var(--alumi-link) !important;
+            color: var(--alumi-link);
+            text-decoration-color: var(--alumi-link);
         }
-        strong, b { color: inherit !important; font-weight: 700 !important; }
-        em, i { font-style: italic !important; }
-        ul, ol { padding-inline-start: 1.45em !important; }
-        li { margin: 0.3em 0 !important; }
+        ul, ol { padding-inline-start: 1.45em; }
+        li { margin: 0.3em 0; }
         blockquote {
-            margin: 1.2em 0 !important;
-            padding: 0.7em 1em !important;
-            border-inline-start: 0.25rem solid var(--alumi-quote-border) !important;
-            background: var(--alumi-quote-background) !important;
-            color: var(--alumi-secondary) !important;
+            margin: 1.2em 0;
+            padding: 0.7em 1em;
+            border-inline-start: 0.25rem solid var(--alumi-quote-border);
+            background: var(--alumi-quote-background);
+            color: var(--alumi-secondary);
         }
         pre, code {
-            white-space: pre-wrap !important;
-            overflow-wrap: anywhere !important;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
             font-family: monospace;
         }
         table {
-            display: block !important;
-            max-width: 100% !important;
-            overflow-x: auto !important;
-            border-collapse: collapse !important;
-            margin: 1em 0 !important;
+            max-width: 100%;
+            border-collapse: collapse;
+            margin: 1em 0;
         }
         th, td {
             min-width: 4rem;
-            padding: 0.45em 0.65em !important;
-            border: 1px solid var(--alumi-quote-border) !important;
+            padding: 0.45em 0.65em;
+            border: 1px solid var(--alumi-quote-border);
             vertical-align: top;
         }
-        th { color: var(--alumi-heading) !important; }
+        th { color: var(--alumi-heading); }
         img, svg, video, canvas {
-            display: block;
-            max-width: 100% !important;
-            height: auto !important;
+            max-width: 100%;
         }
-        figure { margin: 1.25em 0 !important; }
-        figcaption { color: var(--alumi-secondary) !important; text-align: center; }
+        img { height: auto; }
+        figure { margin: 1.25em 0; }
+        figcaption { color: var(--alumi-secondary); text-align: center; }
         hr { border: 0; border-top: 1px solid var(--alumi-quote-border); }
     """.trimIndent()
 }

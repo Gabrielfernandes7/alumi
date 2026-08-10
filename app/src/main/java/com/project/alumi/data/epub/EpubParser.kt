@@ -5,7 +5,8 @@ import com.project.alumi.data.database.Book
 data class EpubDocument(
     val book: Book,
     val chapters: List<EpubChapter>,
-    val resourceMimeTypes: Map<String, String>
+    val resourceMimeTypes: Map<String, String>,
+    val navigation: EpubNavigation = EpubNavigation()
 )
 
 data class EpubChapter(

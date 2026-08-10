@@ -46,9 +46,22 @@ class ZipEpubParser @Inject constructor(
             EpubDocument(
                 book = book,
                 chapters = chapters,
-                resourceMimeTypes = opf.resourceMimeTypes
+                resourceMimeTypes = opf.resourceMimeTypes,
+                navigation = parseNavigation(zip, opf)
             )
         }
+    }
+
+    private fun parseNavigation(zip: ZipFile, packageInfo: ParsedPackage): EpubNavigation {
+        val navEntries = packageInfo.navPath?.let { path ->
+            runCatching { parseNavDocument(zip, path) }.getOrDefault(emptyList())
+        }.orEmpty()
+        if (navEntries.isNotEmpty()) return EpubNavigation(navEntries)
+
+        val ncxEntries = packageInfo.ncxPath?.let { path ->
+            runCatching { parseNcxDocument(zip, path) }.getOrDefault(emptyList())
+        }.orEmpty()
+        return EpubNavigation(ncxEntries)
     }
 
     private fun findPackagePath(zip: ZipFile): String {
@@ -78,6 +91,7 @@ class ZipEpubParser @Inject constructor(
         var title = ""
         var author = ""
         var coverId: String? = null
+        var tocId: String? = null
         var text = StringBuilder()
 
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -91,7 +105,8 @@ class ZipEpubParser @Inject constructor(
                                 manifest[id] = ManifestItem(
                                     path = EpubPathResolver.resolve(packagePath, href),
                                     mediaType = parser.getAttributeValue(null, "media-type")
-                                        ?: mimeTypeFor(EpubPathResolver.resolve("", href))
+                                        ?: mimeTypeFor(EpubPathResolver.resolve("", href)),
+                                    properties = parser.getAttributeValue(null, "properties").orEmpty()
                                 )
                             }
                             if (parser.getAttributeValue(null, "properties")?.contains("cover-image") == true) {
@@ -104,6 +119,7 @@ class ZipEpubParser @Inject constructor(
                                 linear = parser.getAttributeValue(null, "linear") != "no"
                             )
                         }
+                        "spine" -> tocId = parser.getAttributeValue(null, "toc")
                         "meta" -> if (parser.getAttributeValue(null, "name") == "cover") {
                             coverId = parser.getAttributeValue(null, "content")
                         }
@@ -125,7 +141,160 @@ class ZipEpubParser @Inject constructor(
             author = author,
             coverPath = coverId?.let(manifest::get)?.path,
             spinePaths = spine.filter { it.linear }.mapNotNull { manifest[it.idref]?.path },
-            resourceMimeTypes = manifest.values.associate { it.path to it.mediaType }
+            resourceMimeTypes = manifest.values.associate { it.path to it.mediaType },
+            navPath = manifest.values.firstOrNull { item ->
+                item.properties.split(' ').contains("nav")
+            }?.path,
+            ncxPath = tocId?.let(manifest::get)?.path
+                ?: manifest.values.firstOrNull { it.mediaType == "application/x-dtbncx+xml" }?.path
+        )
+    }
+
+    private fun parseNavDocument(zip: ZipFile, path: String): List<EpubTocEntry> {
+        val entry = zip.getEntry(path) ?: return emptyList()
+        val parser = Xml.newPullParser().apply {
+            setInput(zip.getInputStream(entry), null)
+        }
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG &&
+                parser.name.substringAfterLast(':') == "nav" &&
+                (
+                    parser.getAttributeValue(null, "epub:type")
+                        ?: parser.getAttributeValue("http://www.idpf.org/2007/ops", "type")
+                )?.split(' ')?.contains("toc") == true
+            ) {
+                return parseNavContainer(parser, path)
+            }
+        }
+        return emptyList()
+    }
+
+    private fun parseNavContainer(parser: XmlPullParser, basePath: String): List<EpubTocEntry> {
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name.substringAfterLast(':') == "ol") {
+                return parseNavList(parser, basePath)
+            }
+            if (parser.eventType == XmlPullParser.END_TAG && parser.name.substringAfterLast(':') == "nav") {
+                return emptyList()
+            }
+        }
+        return emptyList()
+    }
+
+    private fun parseNavList(parser: XmlPullParser, basePath: String): List<EpubTocEntry> {
+        val entries = mutableListOf<EpubTocEntry>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name.substringAfterLast(':') == "li" ->
+                    entries += parseNavItem(parser, basePath)
+                parser.eventType == XmlPullParser.END_TAG && parser.name.substringAfterLast(':') == "ol" ->
+                    return entries
+            }
+        }
+        return entries
+    }
+
+    private fun parseNavItem(parser: XmlPullParser, basePath: String): EpubTocEntry {
+        var title = ""
+        var reference = ""
+        var children = emptyList<EpubTocEntry>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            when {
+                parser.eventType == XmlPullParser.START_TAG &&
+                    parser.name.substringAfterLast(':') in setOf("a", "span") -> {
+                    if (reference.isBlank()) reference = parser.getAttributeValue(null, "href").orEmpty()
+                    val text = readElementText(parser).trim()
+                    if (title.isBlank()) title = text
+                }
+                parser.eventType == XmlPullParser.START_TAG && parser.name.substringAfterLast(':') == "ol" ->
+                    children = parseNavList(parser, basePath)
+                parser.eventType == XmlPullParser.END_TAG && parser.name.substringAfterLast(':') == "li" ->
+                    return createTocEntry(title, reference, basePath, children)
+            }
+        }
+        return createTocEntry(title, reference, basePath, children)
+    }
+
+    private fun parseNcxDocument(zip: ZipFile, path: String): List<EpubTocEntry> {
+        val entry = zip.getEntry(path) ?: return emptyList()
+        val parser = Xml.newPullParser().apply {
+            setInput(zip.getInputStream(entry), null)
+        }
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "navMap") {
+                return parseNcxList(parser, path)
+            }
+        }
+        return emptyList()
+    }
+
+    private fun parseNcxList(parser: XmlPullParser, basePath: String): List<EpubTocEntry> {
+        val entries = mutableListOf<EpubTocEntry>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "navPoint" ->
+                    entries += parseNcxPoint(parser, basePath)
+                parser.eventType == XmlPullParser.END_TAG && parser.name == "navMap" ->
+                    return entries
+            }
+        }
+        return entries
+    }
+
+    private fun parseNcxPoint(parser: XmlPullParser, basePath: String): EpubTocEntry {
+        var title = ""
+        var reference = ""
+        val children = mutableListOf<EpubTocEntry>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            when {
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "text" ->
+                    title = readElementText(parser).trim()
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "content" ->
+                    reference = parser.getAttributeValue(null, "src").orEmpty()
+                parser.eventType == XmlPullParser.START_TAG && parser.name == "navPoint" ->
+                    children += parseNcxPoint(parser, basePath)
+                parser.eventType == XmlPullParser.END_TAG && parser.name == "navPoint" ->
+                    return createTocEntry(title, reference, basePath, children)
+            }
+        }
+        return createTocEntry(title, reference, basePath, children)
+    }
+
+    private fun readElementText(parser: XmlPullParser): String {
+        val elementName = parser.name
+        val text = StringBuilder()
+        var depth = 1
+        while (depth > 0 && parser.next() != XmlPullParser.END_DOCUMENT) {
+            when (parser.eventType) {
+                XmlPullParser.START_TAG -> depth++
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> text.append(parser.text)
+                XmlPullParser.END_TAG -> {
+                    depth--
+                    if (depth == 0 && parser.name != elementName) break
+                }
+            }
+        }
+        return text.toString()
+    }
+
+    private fun createTocEntry(
+        title: String,
+        reference: String,
+        basePath: String,
+        children: List<EpubTocEntry>
+    ): EpubTocEntry {
+        val pathReference = reference.substringBefore('#').substringBefore('?')
+        val targetPath = if (pathReference.isBlank()) {
+            basePath
+        } else {
+            EpubPathResolver.resolve(basePath, pathReference)
+        }
+        val fragment = reference.substringAfter('#', "").takeIf { it.isNotBlank() }
+        return EpubTocEntry(
+            title = title.ifBlank { targetPath.substringAfterLast('/') },
+            targetPath = targetPath,
+            fragment = fragment,
+            children = children
         )
     }
 
@@ -147,12 +316,15 @@ class ZipEpubParser @Inject constructor(
         val author: String,
         val coverPath: String?,
         val spinePaths: List<String>,
-        val resourceMimeTypes: Map<String, String>
+        val resourceMimeTypes: Map<String, String>,
+        val navPath: String?,
+        val ncxPath: String?
     )
 
     private data class ManifestItem(
         val path: String,
-        val mediaType: String
+        val mediaType: String,
+        val properties: String = ""
     )
 
     private data class SpineItem(

@@ -83,7 +83,13 @@ fun AlumiNavHost(
         ) {
             val viewModel: ReaderViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            ReaderScreen(state = state)
+            ReaderScreen(
+                state = state,
+                onNavigateBack = { navController.popBackStack() },
+                onToggleControls = viewModel::toggleControls,
+                onSelectChapter = viewModel::selectChapter,
+                onPositionChanged = viewModel::onPositionChanged
+            )
         }
         composable(AlumiDestination.ImportBook.route) {
             val viewModel: ImportBookViewModel = hiltViewModel()
