@@ -2,7 +2,19 @@ package com.project.alumi.data.epub
 
 import com.project.alumi.data.database.Book
 
-/** Contract for the offline EPUB parser; rendering is intentionally outside this first slice. */
+data class EpubDocument(
+    val book: Book,
+    val chapters: List<EpubChapter>,
+    val resourceMimeTypes: Map<String, String>
+)
+
+data class EpubChapter(
+    val resourcePath: String,
+    val html: String,
+    val mediaType: String
+)
+
 interface EpubParser {
     suspend fun parse(filePath: String): Result<Book>
+    suspend fun read(book: Book): Result<EpubDocument>
 }

@@ -7,10 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.project.alumi.feature.about.AboutScreen
 import com.project.alumi.feature.importbook.ImportBookScreen
 import com.project.alumi.feature.importbook.ImportBookViewModel
@@ -62,6 +64,8 @@ fun AlumiNavHost(
             LibraryScreen(
                 state = state,
                 onImportClick = { navController.navigate(AlumiDestination.ImportBook.route) },
+                onBookClick = { book -> navController.navigate("reader/${book.id}") },
+                onRemoveBook = viewModel::removeBook,
                 bottomBar = {
                     AlumiNavigationBar(currentRoute) { destination ->
                         navController.navigate(destination.route) {
@@ -73,7 +77,10 @@ fun AlumiNavHost(
                 }
             )
         }
-        composable(AlumiDestination.Reader.route) {
+        composable(
+            route = AlumiDestination.Reader.route,
+            arguments = listOf(navArgument("bookId") { type = NavType.StringType })
+        ) {
             val viewModel: ReaderViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             ReaderScreen(state = state)
@@ -83,7 +90,10 @@ fun AlumiNavHost(
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             ImportBookScreen(
                 state = state,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onUriSelected = { uri ->
+                    viewModel.importUri(uri) { navController.popBackStack() }
+                }
             )
         }
         composable(AlumiDestination.Settings.route) {

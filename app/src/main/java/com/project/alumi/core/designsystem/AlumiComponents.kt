@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,21 +42,38 @@ fun AlumiScaffold(
     onNavigateBack: (() -> Unit)? = null,
     floatingActionButton: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    topBarContainerColor: Color = containerColor,
+    topBarContentColor: Color = MaterialTheme.colorScheme.onBackground,
+    contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit
 ) {
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AlumiTopBar(title = title, onNavigateBack = onNavigateBack) },
+        containerColor = containerColor,
+        topBar = {
+            AlumiTopBar(
+                title = title,
+                onNavigateBack = onNavigateBack,
+                containerColor = topBarContainerColor,
+                contentColor = topBarContentColor
+            )
+        },
         floatingActionButton = floatingActionButton ?: {},
         bottomBar = bottomBar ?: {},
+        contentWindowInsets = contentWindowInsets,
         content = content
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlumiTopBar(title: String, onNavigateBack: (() -> Unit)? = null) {
+fun AlumiTopBar(
+    title: String,
+    onNavigateBack: (() -> Unit)? = null,
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    contentColor: Color = MaterialTheme.colorScheme.onBackground
+) {
     TopAppBar(
         title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
         navigationIcon = {
@@ -67,7 +87,10 @@ fun AlumiTopBar(title: String, onNavigateBack: (() -> Unit)? = null) {
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background
+            containerColor = containerColor,
+            titleContentColor = contentColor,
+            navigationIconContentColor = contentColor,
+            actionIconContentColor = contentColor
         )
     )
 }
