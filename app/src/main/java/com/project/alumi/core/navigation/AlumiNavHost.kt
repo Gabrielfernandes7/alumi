@@ -1,7 +1,9 @@
 package com.project.alumi.core.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -10,51 +12,45 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.project.alumi.core.ui.AlumiMotion
 import com.project.alumi.feature.about.AboutScreen
+import com.project.alumi.feature.about.AboutViewModel
 import com.project.alumi.feature.importbook.ImportBookScreen
 import com.project.alumi.feature.importbook.ImportBookViewModel
 import com.project.alumi.feature.library.LibraryScreen
 import com.project.alumi.feature.library.LibraryViewModel
+import com.project.alumi.feature.reader.ReaderActions
 import com.project.alumi.feature.reader.ReaderScreen
 import com.project.alumi.feature.reader.ReaderViewModel
 import com.project.alumi.feature.settings.SettingsScreen
 import com.project.alumi.feature.settings.SettingsViewModel
-import com.project.alumi.feature.about.AboutViewModel
 
 @Composable
 fun AlumiNavHost(
     navController: NavHostController = rememberNavController()
 ) {
-    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
-
+    // Short fade with a small drift: enough to show where you went, never a show.
+    val enter = tween<Float>(AlumiMotion.EnterMillis)
+    val exit = tween<Float>(AlumiMotion.ExitMillis)
     NavHost(
         navController = navController,
         startDestination = AlumiDestination.Library.route,
         enterTransition = {
-            slideIntoContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.Left,
-                animationSpec = tween(durationMillis = 280)
+            fadeIn(enter) + slideIntoContainer(
+                SlideDirection.Start,
+                tween(AlumiMotion.EnterMillis),
+                initialOffset = { it / 12 }
             )
         },
-        exitTransition = {
-            slideOutOfContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.Left,
-                animationSpec = tween(durationMillis = 280)
-            )
-        },
-        popEnterTransition = {
-            slideIntoContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.Right,
-                animationSpec = tween(durationMillis = 280)
-            )
-        },
+        exitTransition = { fadeOut(exit) },
+        popEnterTransition = { fadeIn(enter) },
         popExitTransition = {
-            slideOutOfContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.Right,
-                animationSpec = tween(durationMillis = 280)
+            fadeOut(exit) + slideOutOfContainer(
+                SlideDirection.End,
+                tween(AlumiMotion.ExitMillis),
+                targetOffset = { it / 12 }
             )
         }
     ) {
@@ -64,17 +60,10 @@ fun AlumiNavHost(
             LibraryScreen(
                 state = state,
                 onImportClick = { navController.navigate(AlumiDestination.ImportBook.route) },
-                onBookClick = { book -> navController.navigate("reader/${book.id}") },
+                onBookClick = { book -> navController.navigate(AlumiDestination.Reader.route(book.id)) },
                 onRemoveBook = viewModel::removeBook,
-                bottomBar = {
-                    AlumiNavigationBar(currentRoute) { destination ->
-                        navController.navigate(destination.route) {
-                            popUpTo(AlumiDestination.Library.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                }
+                onOpenSettings = { navController.navigate(AlumiDestination.Settings.route) },
+                onOpenAbout = { navController.navigate(AlumiDestination.About.route) }
             )
         }
         composable(
@@ -85,10 +74,26 @@ fun AlumiNavHost(
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             ReaderScreen(
                 state = state,
-                onNavigateBack = { navController.popBackStack() },
-                onToggleControls = viewModel::toggleControls,
-                onSelectChapter = viewModel::selectChapter,
-                onPositionChanged = viewModel::onPositionChanged
+                actions = ReaderActions(
+                    onNavigateBack = { navController.popBackStack() },
+                    onToggleControls = viewModel::toggleControls,
+                    onHideControls = viewModel::hideControls,
+                    onSelectChapter = viewModel::selectChapter,
+                    onPositionChanged = viewModel::onPositionChanged,
+                    onConsumeJump = viewModel::consumeJump,
+                    onOpenTocEntry = viewModel::openTocEntry,
+                    onOpenLink = viewModel::openLink,
+                    onToggleBookmark = viewModel::toggleBookmark,
+                    onOpenBookmark = viewModel::openBookmark,
+                    onRemoveBookmark = viewModel::removeBookmark,
+                    onAddHighlight = viewModel::addHighlight,
+                    onOpenHighlight = viewModel::openHighlight,
+                    onOpenHighlightInText = viewModel::openHighlightInText,
+                    onCloseHighlight = viewModel::closeHighlight,
+                    onHighlightStyle = viewModel::setHighlightStyle,
+                    onHighlightNote = viewModel::setHighlightNote,
+                    onDeleteHighlight = viewModel::deleteHighlight
+                )
             )
         }
         composable(AlumiDestination.ImportBook.route) {
@@ -107,32 +112,19 @@ fun AlumiNavHost(
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             SettingsScreen(
                 state = state,
-                bottomBar = {
-                    AlumiNavigationBar(currentRoute) { destination ->
-                        navController.navigate(destination.route) {
-                            popUpTo(AlumiDestination.Library.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                }
+                onNavigateBack = { navController.popBackStack() },
+                onThemeSelected = viewModel::setTheme,
+                onFontSelected = viewModel::setFont,
+                onTextSizeChanged = viewModel::setTextSize,
+                onMarginSelected = viewModel::setMargin,
+                onReadingModeSelected = viewModel::setReadingMode,
+                onResetDefaults = viewModel::resetDefaults
             )
         }
         composable(AlumiDestination.About.route) {
             val viewModel: AboutViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            AboutScreen(
-                state = state,
-                bottomBar = {
-                    AlumiNavigationBar(currentRoute) { destination ->
-                        navController.navigate(destination.route) {
-                            popUpTo(AlumiDestination.Library.route) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                }
-            )
+            AboutScreen(state = state, onNavigateBack = { navController.popBackStack() })
         }
     }
 }

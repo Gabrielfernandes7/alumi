@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="216" viewBox="0 0 108 108">
+  <!-- Same artwork as app/src/main/res/drawable/ic_launcher_*.xml -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5C4328"/>
+      <stop offset="1" stop-color="#3A2918"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1="44.6" x2="0" y2="71" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2BE4D" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#F2BE4D" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#bg)"/>
+  <path d="M45.6,44.6 L62.4,44.6 L76,70 L32,70 Z" fill="url(#light)"/>
+  <path d="M48.8,32 L59.2,32 L66.6,44.8 L41.4,44.8 Z" fill="#F4D58D"/>
+  <circle cx="54" cy="46.4" r="3" fill="#FFE5AE"/>
+  <path d="M53.2,68 Q44.5,63.6 33,65.4 L33,74.8 Q44.5,73 53.2,77.4 Z" fill="#FFF8EE"/>
+  <path d="M54.8,68 Q63.5,63.6 75,65.4 L75,74.8 Q63.5,73 54.8,77.4 Z" fill="#FFF8EE"/>
+</svg>

@@ -44,11 +44,18 @@ class LocalBookRepository @Inject constructor(
             preferences[booksKey] = encode(currentBooks.filterNot { it.id == id })
         }
         if (deleteLocalFile) {
-            File(book.filePath).delete()
+            deleteIfOwned(book.filePath)
             book.coverPath?.let { coverPath ->
-                if (coverPath != book.filePath) File(coverPath).delete()
+                if (coverPath != book.filePath) deleteIfOwned(coverPath)
             }
         }
+    }
+
+    /** Only files Alumi created in its own storage are deleted; anything else is left alone. */
+    private fun deleteIfOwned(path: String) {
+        val file = File(path).canonicalFile
+        val ownRoot = context.filesDir.canonicalPath + File.separator
+        if (file.path.startsWith(ownRoot)) file.delete()
     }
 
     private fun encode(books: List<Book>): String = JSONArray().apply {

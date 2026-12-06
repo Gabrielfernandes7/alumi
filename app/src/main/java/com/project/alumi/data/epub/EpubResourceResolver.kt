@@ -1,5 +1,6 @@
 package com.project.alumi.data.epub
 
+import android.content.res.AssetManager
 import android.net.Uri
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
@@ -10,12 +11,14 @@ import java.util.zip.ZipFile
 class EpubResourceResolver(
     private val bookPath: String,
     private val bookId: String,
-    private val resourceMimeTypes: Map<String, String>
+    private val resourceMimeTypes: Map<String, String>,
+    private val assets: AssetManager? = null
 ) {
     private val originPrefix = "https://alumi.invalid/epub/$bookId/"
 
     fun responseFor(uri: Uri): WebResourceResponse? {
         val url = uri.toString()
+        if (url.startsWith(EpubFonts.ORIGIN)) return fontResponse(url.removePrefix(EpubFonts.ORIGIN))
         if (!url.startsWith(originPrefix)) {
             return if (url.startsWith("data:") || url.startsWith("about:")) null else emptyResponse()
         }
@@ -40,6 +43,16 @@ class EpubResourceResolver(
             resourceMimeTypes[resourcePath] ?: mimeTypeFor(resourcePath)
         )
         return WebResourceResponse(mimeType, charsetFor(mimeType), responseStream)
+    }
+
+    /** Only plain .ttf names from assets/fonts: no paths, so nothing else in assets is reachable. */
+    private fun fontResponse(name: String): WebResourceResponse {
+        val assetManager = assets ?: return emptyResponse()
+        if (!name.matches(Regex("[a-z0-9_]+\\.ttf"))) return emptyResponse()
+        val stream = runCatching { assetManager.open("fonts/$name") }.getOrNull() ?: return emptyResponse()
+        return WebResourceResponse("font/ttf", null, stream).apply {
+            responseHeaders = mapOf("Access-Control-Allow-Origin" to "*")
+        }
     }
 
     private fun mimeTypeFor(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
