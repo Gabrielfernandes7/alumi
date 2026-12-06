@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Alumi" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Compose draws the real theme; this only keeps the first frame warm instead of white. -->
+    <style name="Theme.Alumi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/alumi_window_background</item>
+        <item name="android:colorBackground">@color/alumi_window_background</item>
+    </style>
 </resources>

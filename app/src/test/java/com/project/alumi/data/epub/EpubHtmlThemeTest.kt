@@ -23,6 +23,23 @@ class EpubHtmlThemeTest {
         assertFalse(lightTheme().css().contains("!important"))
     }
 
+    @Test
+    fun bundledReadingFontIsDeclaredAndUsedWithSerifFallback() {
+        val css = lightTheme().copy(fontFile = "lora.ttf", fontItalicFile = "lora_italic.ttf").css()
+
+        assertTrue(css.contains("url('${EpubFonts.ORIGIN}lora.ttf')"))
+        assertTrue(css.contains("url('${EpubFonts.ORIGIN}lora_italic.ttf')"))
+        assertTrue(css.contains("font-family: 'AlumiReading', serif;"))
+    }
+
+    @Test
+    fun withoutBundledFontTheSystemSerifIsUsed() {
+        val css = lightTheme().css()
+
+        assertFalse(css.contains("@font-face"))
+        assertTrue(css.contains("font-family: serif;"))
+    }
+
     private fun lightTheme() = EpubHtmlTheme(
         mode = AlumiThemeMode.Light,
         background = "#FFF8EE",
